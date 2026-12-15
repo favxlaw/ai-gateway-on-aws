@@ -1,0 +1,9 @@
+# region                = "us-east-1"
+# project_name          = "ai-gateway"
+# vpc_cidr              = "10.0.0.0/16"
+# instance_type         = "m7i-flex.large"
+# gateway_ingress_cidrs = []
+# root_volume_gb        = 30
+# k3s_channel           = "stable"
+# auto_stop_cron        = "cron(0 22 * * ? *)"
+# auto_stop_timezone    = "UTC"
