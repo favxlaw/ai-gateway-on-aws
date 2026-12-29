@@ -1,0 +1,72 @@
+# Render GITHUB_USER, QUEUE_URL and BUCKET with envsubst before applying.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: batch
+spec:
+  replicas: 0 # KEDA starts workers when jobs arrive.
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: ghcr.io/${GITHUB_USER}/ai-gateway-worker:v1
+          env:
+            - name: QUEUE_URL
+              value: "${QUEUE_URL}" # Poll the queue created by OpenTofu.
+            - name: BUCKET
+              value: "${BUCKET}" # Save results under results/<message-id>.json.
+            - name: AWS_REGION
+              value: us-east-1
+            - name: OPENAI_BASE_URL
+              value: http://litellm.gateway.svc.cluster.local:4000/v1
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: worker # Use the batch team's key for budget enforcement.
+                  key: OPENAI_API_KEY
+            - name: MODEL
+              value: default # Send batch jobs through the Groq route.
+          resources:
+            requests:
+              cpu: 25m # Workers spend most of their time waiting on network I/O.
+              memory: 96Mi
+            limits:
+              cpu: 100m
+              memory: 192Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: worker-aws
+  namespace: batch
+spec:
+  podIdentity:
+    provider: aws
+    identityOwner: keda # Let the operator's AWS SDK use the node role via IMDSv2.
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: batch
+spec:
+  scaleTargetRef:
+    name: worker # Scale the Deployment above.
+  minReplicaCount: 0 # Release resources when the queue is empty.
+  maxReplicaCount: 4 # Bound concurrent workers on the single node.
+  cooldownPeriod: 60 # Wait one idle minute before scaling to zero.
+  triggers:
+    - type: aws-sqs-queue
+      metadata:
+        queueURL: "${QUEUE_URL}" # Watch the same queue the worker polls.
+        queueLength: "5" # Target five outstanding messages per worker.
+        awsRegion: us-east-1
+      authenticationRef:
+        name: worker-aws
