@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1010" viewBox="0 0 1440 1010"><title>AI gateway on AWS</title><desc>API clients and SQS workers share a LiteLLM gateway running on a single EC2 node. KEDA scales workers, which save results to S3.</desc>
+<rect x="0" y="0" width="1440" height="1010" rx="0" fill="#fbfcfe" stroke="none" stroke-width="2"/>
+<text x="50" y="62" font-family="Liberation Sans, Arial, sans-serif" font-size="45" font-weight="700" fill="#102942" text-anchor="start">A self-hosted AI gateway on AWS</text>
+<text x="52" y="103" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="400" fill="#496177" text-anchor="start">Direct requests and background jobs share one private model endpoint.</text>
+<rect x="1120" y="39" width="270" height="50" rx="25" fill="#102942" stroke="none" stroke-width="2"/>
+<text x="1255" y="71" font-family="Liberation Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="white" text-anchor="middle">AWS   /   us-east-1</text>
+<rect x="390" y="145" width="675" height="795" rx="24" fill="#ecf3fa" stroke="#bcd0e4" stroke-width="2"/>
+<text x="420" y="186" font-family="Liberation Sans, Arial, sans-serif" font-size="25" font-weight="700" fill="#102942" text-anchor="start">K3s   /   Single EC2 node</text>
+<text x="1035" y="185" font-family="Liberation Sans, Arial, sans-serif" font-size="20" font-weight="400" fill="#496177" text-anchor="end">m7i-flex.large</text>
+<g>
+<rect x="50" y="222" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="66" y="247" width="44" height="44" rx="11" fill="#00796e" stroke="none" stroke-width="2"/>
+<g transform="translate(88 269)">
+<path d="M-6 -8L-14 0L-6 8M6 -8L14 0L6 8M3 -12L-3 12" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="124" y="262" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">API client</text>
+<text x="124" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Direct request</text>
+</g>
+<g>
+<rect x="50" y="398" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="66" y="423" width="44" height="44" rx="11" fill="#00796e" stroke="none" stroke-width="2"/>
+<g transform="translate(88 445)">
+<path d="M-6 -8L-14 0L-6 8M6 -8L14 0L6 8M3 -12L-3 12" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="124" y="438" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Producer</text>
+<text x="124" y="466" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Submits batch jobs</text>
+</g>
+<g>
+<rect x="50" y="548" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="66" y="573" width="44" height="44" rx="11" fill="#ae510d" stroke="none" stroke-width="2"/>
+<g transform="translate(88 595)">
+<path d="M-11 -9H11M-11 0H11M-11 9H11" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="124" y="588" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Amazon SQS</text>
+<text x="124" y="616" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Job queue</text>
+</g>
+<g>
+<rect x="50" y="810" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="66" y="835" width="44" height="44" rx="11" fill="#ab3a44" stroke="none" stroke-width="2"/>
+<g transform="translate(88 857)">
+<path d="M0 -11V2M0 10V9" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="124" y="850" font-family="Liberation Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#102942" text-anchor="start">Dead-letter queue</text>
+<text x="124" y="878" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Failed messages</text>
+</g>
+<g>
+<rect x="420" y="222" width="270" height="94" rx="15" fill="#102942" stroke="#102942" stroke-width="2"/>
+<rect x="436" y="247" width="44" height="44" rx="11" fill="#00796e" stroke="none" stroke-width="2"/>
+<g transform="translate(458 269)">
+<path d="M-12 0H0L10 -10M0 0L10 10M4 -10H10V-4M4 10H10V4" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="494" y="262" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="white" text-anchor="start">LiteLLM</text>
+<text x="494" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#ccedeb" text-anchor="start">Routing and keys</text>
+</g>
+<g>
+<rect x="765" y="222" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="781" y="247" width="44" height="44" rx="11" fill="#00796e" stroke="none" stroke-width="2"/>
+<g transform="translate(803 269)">
+<path d="M0 -13L12 -6V7L0 14L-12 7V-6ZM-12 -6L0 1L12 -6M0 1V14" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="839" y="262" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Ollama</text>
+<text x="839" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Llama 3.2 1B</text>
+</g>
+<g>
+<rect x="765" y="380" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="781" y="405" width="44" height="44" rx="11" fill="#2459b6" stroke="none" stroke-width="2"/>
+<g transform="translate(803 427)">
+<path d="M-12 -8C-12 -15 12 -15 12 -8V9C12 15 -12 15 -12 9ZM-12 -8C-12 -2 12 -2 12 -8M-12 0C-12 6 12 6 12 0" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="839" y="420" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">PostgreSQL</text>
+<text x="839" y="448" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Teams and usage</text>
+</g>
+<g>
+<rect x="420" y="548" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="436" y="573" width="44" height="44" rx="11" fill="#00796e" stroke="none" stroke-width="2"/>
+<g transform="translate(458 595)">
+<path d="M0 -13L12 -6V7L0 14L-12 7V-6ZM-12 -6L0 1L12 -6M0 1V14" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="494" y="588" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Python workers</text>
+<text x="494" y="616" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">0–4 replicas</text>
+</g>
+<g>
+<rect x="420" y="710" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="436" y="735" width="44" height="44" rx="11" fill="#2459b6" stroke="none" stroke-width="2"/>
+<g transform="translate(458 757)">
+<path d="M-12 10V4M-4 10V-2M4 10V-7M12 10V-12" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="494" y="750" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">KEDA</text>
+<text x="494" y="778" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Queue-based scaling</text>
+</g>
+<g>
+<rect x="765" y="595" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="781" y="620" width="44" height="44" rx="11" fill="#2459b6" stroke="none" stroke-width="2"/>
+<g transform="translate(803 642)">
+<path d="M-13 6L-5 -4L2 3L13 -10M-13 12H13" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="839" y="635" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">VictoriaMetrics</text>
+<text x="839" y="663" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Scrapes every 15s</text>
+</g>
+<g>
+<rect x="765" y="810" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="781" y="835" width="44" height="44" rx="11" fill="#2459b6" stroke="none" stroke-width="2"/>
+<g transform="translate(803 857)">
+<path d="M-12 10V4M-4 10V-2M4 10V-7M12 10V-12" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="839" y="850" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Grafana</text>
+<text x="839" y="878" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Metrics dashboard</text>
+</g>
+<g>
+<rect x="1120" y="222" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="1136" y="247" width="44" height="44" rx="11" fill="#496177" stroke="none" stroke-width="2"/>
+<g transform="translate(1158 269)">
+<path d="M-12 0H0L10 -10M0 0L10 10M4 -10H10V-4M4 10H10V4" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1194" y="262" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Groq + Gemini</text>
+<text x="1194" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Cloud providers</text>
+</g>
+<g>
+<rect x="1120" y="710" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
+<rect x="1136" y="735" width="44" height="44" rx="11" fill="#ae510d" stroke="none" stroke-width="2"/>
+<g transform="translate(1158 757)">
+<path d="M-12 -10H12L8 12H-8ZM-10 -3H10" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1194" y="750" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Amazon S3</text>
+<text x="1194" y="778" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">JSON results</text>
+</g>
+<path d="M320 269 L419 269" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(419 269) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
+<path d="M690 269 L764 269" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(764 269) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
+<path d="M185 492 L185 547" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(185 547) rotate(90.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
+<path d="M320 595 L419 595" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(419 595) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
+<path d="M185 642 L185 809" stroke="#ab3a44" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(185 809) rotate(90.0)" d="M0 0L-13 -7V7Z" fill="#ab3a44"/>
+<text x="201" y="735" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#ab3a44" text-anchor="start">3 failed</text>
+<text x="201" y="758" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#ab3a44" text-anchor="start">attempts</text>
+<path d="M555 548 L555 317" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(555 317) rotate(-90.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
+<text x="570" y="457" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#00796e" text-anchor="start">Inference</text>
+<path d="M690 295 L724 295 L724 427 L764 427" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(764 427) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
+<path d="M675 316 L675 500 L900 500 L900 594" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(900 594) rotate(90.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
+<text x="775" y="530" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#2459b6" text-anchor="start">Metrics</text>
+<path d="M900 689 L900 809" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(900 809) rotate(90.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
+<path d="M555 710 L555 643" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(555 643) rotate(-90.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
+<text x="570" y="684" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#2459b6" text-anchor="start">Scales</text>
+<path d="M305 642 L305 757 L419 757" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(419 757) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
+<text x="315" y="704" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#2459b6" text-anchor="start">Queue</text>
+<text x="315" y="727" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#2459b6" text-anchor="start">depth</text>
+<rect x="886" y="558" width="28" height="14" rx="0" fill="#ecf3fa" stroke="none" stroke-width="2"/>
+<path d="M690 565 L1090 565 L1090 757 L1119 757" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1119 757) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
+<text x="928" y="552" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#00796e" text-anchor="start">Save result</text>
+<path d="M630 222 L630 208 L1090 208 L1090 269 L1119 269" stroke="#496177" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 7"/>
+<path transform="translate(1119 269) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#496177"/>
+<text x="1120" y="351" font-family="Liberation Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#496177" text-anchor="start">Configured only</text>
+<text x="1120" y="380" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#496177" text-anchor="start">Cloud routes untested</text>
+<text x="52" y="185" font-family="Liberation Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#496177" text-anchor="start">CLIENTS AND QUEUES</text>
+<path d="M50 974 L100 974" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(100 974) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
+<text x="114" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">Request and result flow</text>
+<path d="M410 974 L460 974" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(460 974) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
+<text x="474" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">Control and telemetry</text>
+<path d="M780 974 L830 974" stroke="#ab3a44" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(830 974) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#ab3a44"/>
+<text x="844" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">Failed jobs</text>
+<path d="M1070 974 L1120 974" stroke="#496177" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 7"/>
+<path transform="translate(1120 974) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#496177"/>
+<text x="1134" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">Untested route</text>
+</svg>

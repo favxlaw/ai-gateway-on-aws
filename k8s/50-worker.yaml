@@ -21,7 +21,7 @@ spec:
             - name: QUEUE_URL
               value: "${QUEUE_URL}" # Poll the queue created by OpenTofu.
             - name: BUCKET
-              value: "${BUCKET}" # Save results under results/<message-id>.json.
+              value: "${BUCKET}" # Save results under results/<job_id>.json.
             - name: AWS_REGION
               value: us-east-1
             - name: OPENAI_BASE_URL

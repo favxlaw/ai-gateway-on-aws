@@ -68,14 +68,26 @@ spec:
               memory: 128Mi
             limits:
               cpu: 500m
-              memory: 256Mi
+              memory: 512Mi
           volumeMounts:
             - name: data
               mountPath: /var/lib/grafana
             - name: datasource
               mountPath: /etc/grafana/provisioning/datasources
               readOnly: true
+            - name: provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+            - name: dashboards
+              mountPath: /etc/grafana/boards
+              readOnly: true
       volumes:
+        - name: provider
+          configMap:
+            name: grafana-provider
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
         - name: data
           persistentVolumeClaim:
             claimName: grafana-data
@@ -95,3 +107,288 @@ spec:
   ports:
     - port: 3000
       targetPort: 3000
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provider
+  namespace: monitoring
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: gateway
+        type: file
+        updateIntervalSeconds: 30
+        options:
+          path: /etc/grafana/boards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: monitoring
+data:
+  ai-gateway.json: |
+    {
+      "uid": "ai-gateway",
+      "title": "AI Gateway",
+      "schemaVersion": 39,
+      "refresh": "15s",
+      "time": {
+        "from": "now-30m",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "LiteLLM scrape status",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 4
+          },
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "DOWN",
+                      "color": "red"
+                    },
+                    "1": {
+                      "text": "UP",
+                      "color": "green"
+                    }
+                  }
+                }
+              ],
+              "noValue": "No samples"
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "LiteLLM",
+              "expr": "up{job=\"litellm\"}",
+              "instant": true,
+              "range": false
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "VictoriaMetrics scrape status",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 4
+          },
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "DOWN",
+                      "color": "red"
+                    },
+                    "1": {
+                      "text": "UP",
+                      "color": "green"
+                    }
+                  }
+                }
+              ],
+              "noValue": "No samples"
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "VictoriaMetrics",
+              "expr": "up{job=\"victoriametrics\"}",
+              "instant": true,
+              "range": false
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Deployment attempts per minute",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "All attempts",
+              "expr": "sum(rate(litellm_deployment_total_requests_total{job=\"litellm\"}[$__rate_interval])) * 60",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "B",
+              "legendFormat": "Failed attempts",
+              "expr": "sum(rate(litellm_deployment_failure_responses_total{job=\"litellm\"}[$__rate_interval])) * 60",
+              "instant": false,
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "End-to-end request latency",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 4,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "P95",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(litellm_request_total_latency_metric_bucket{job=\"litellm\"}[$__rate_interval])))",
+              "instant": false,
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Tokens per minute",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "Input",
+              "expr": "sum(rate(litellm_input_tokens_metric_total{job=\"litellm\"}[$__rate_interval])) * 60",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "B",
+              "legendFormat": "Output",
+              "expr": "sum(rate(litellm_output_tokens_metric_total{job=\"litellm\"}[$__rate_interval])) * 60",
+              "instant": false,
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Estimated spend per minute · includes internal pricing",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyUSD",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "USD/min",
+              "expr": "sum(rate(litellm_spend_metric_total{job=\"litellm\"}[$__rate_interval])) * 60",
+              "instant": false,
+              "range": true
+            }
+          ]
+        }
+      ]
+    }
