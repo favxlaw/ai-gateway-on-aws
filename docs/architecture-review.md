@@ -2,7 +2,7 @@
 
 The demo showed that one K3s node could serve interactive requests and drain a small queue using the same local model. It did not test cloud failover, sustained capacity or recovery from node failure.
 
-![Single-node AI gateway and recorded test results](ai-gateway.png)
+[Infrastructure diagram](architecture-detailed.png) · [Deployment guide](deployment.md)
 
 ## What happens to one batch job
 
@@ -56,7 +56,7 @@ The following changes were checked offline. The original AWS run predates them.
 | Medium | The [node role](../infra/iam.tf) combines queue and bucket permissions. Pods with metadata access can share these permissions. | Separate scaler and worker permissions before admitting other workloads. Verify unrelated pods cannot read results. |
 | Medium | The model, gateway, PostgreSQL and monitoring share a node and local disks. Worker scaling does not increase model capacity. | Test concurrent interactive and batch requests while measuring latency, memory and queue age. Back up state and test recovery before relying on availability. |
 
-## What the article can claim
+## Recorded outcome
 
 Nine valid jobs produced nine files. One invalid message reached the dead-letter queue. The recorded replica transitions were 0 → 1 → 2 → 0. Four was the configured maximum. The EC2 instance remained allocated at zero workers.
 

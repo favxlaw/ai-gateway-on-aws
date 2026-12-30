@@ -1,36 +1,96 @@
-# AI Gateway on AWS
+# A self-hosted AI gateway on AWS
 
-Run Llama 3.2 on a single EC2 instance and share it between interactive clients and background jobs. LiteLLM provides an OpenAI-compatible API. For batch work, clients submit prompts to Amazon SQS and retrieve answers from S3.
+I wanted to see how far I could get with one CPU-only EC2 instance serving two kinds of work. A person asking a question expects an answer while they wait. A script submitting a batch of prompts can wait for results, but it needs a way to tell which jobs finished and which ones failed.
 
-In a ten-message test, **all nine valid prompts produced JSON results**. The malformed message reached the dead-letter queue after three failed attempts. KEDA scaled the worker deployment from zero to two replicas and back to zero.
+I used LiteLLM to give both callers the same model API and Amazon SQS to let the batch jobs wait their turn. Both paths ran Llama 3.2 1B through Ollama on the same machine.
 
-![Direct clients and SQS workers share LiteLLM and Ollama on K3s. KEDA scales workers, S3 stores results, and VictoriaMetrics feeds Grafana.](docs/ai-gateway.png)
+For the end-to-end test, I sent **nine valid prompts and one deliberately malformed message**. Nine JSON files landed in S3. The malformed message went to a dead-letter queue after three failed attempts. The worker count went from zero to two and back to zero.
 
-[Detailed architecture](docs/architecture.md) · [Batch sequence diagram and architecture review](docs/architecture-review.md) · [Editable architecture diagram](docs/ai-gateway.svg)
+![Interactive requests go through LiteLLM to Ollama. Background jobs reach the same gateway through SQS and Python workers.](docs/architecture-overview.png)
 
-## How a job moves through the system
+[Deployment guide](docs/deployment.md) · [Infrastructure diagram at full size](docs/architecture-detailed.png) · [Worker sequence diagram](docs/architecture-review.md)
 
-1. The [producer](apps/producer/producer.py) sends a job ID and a prompt to SQS. KEDA monitors queue depth and targets five outstanding messages per worker, up to four replicas.
-2. A [worker](apps/worker/worker.py) polls SQS and calls LiteLLM with a team key. PostgreSQL stores gateway keys, teams and usage records.
-3. The worker writes the answer, model, usage, message ID and timestamp to `results/<job_id>.json` in S3. It deletes the SQS message only after the write succeeds.
-4. On failure, the worker requests a 30-second visibility timeout. After three unsuccessful receives, SQS moves the message to the dead-letter queue.
+## Two ways to ask the same question
 
-After the demo, the producer gained unique run IDs. The worker now checks for an existing result before inference, renews visibility every 90 seconds and conditionally creates the S3 object. Concurrent deliveries can still run inference twice. Each job ID must identify one immutable request.
+Suppose I want a one-sentence explanation of how a load balancer works. For an interactive request, my client sends a message to LiteLLM's OpenAI-compatible `/v1/chat/completions` endpoint with a team key and the model alias `private`. LiteLLM checks the key, routes the prompt to Ollama and returns the answer over the same connection. PostgreSQL holds the team, key, budget and usage records.
 
-## Model routes
+For a batch, the [Python producer](apps/producer/producer.py) sends a message like this directly to SQS using AWS credentials.
 
-| LiteLLM alias | Destination | Test coverage |
+```json
+{
+  "job_id": "example-001",
+  "prompt": "Explain what a load balancer does in one sentence."
+}
+```
+
+A successful send means SQS accepted the job. The answer comes later. A [worker](apps/worker/worker.py) reads the message, calls LiteLLM with its own team key and writes the answer, model, token usage, timestamp and message ID to `results/example-001.json` in S3. A caller that knows the job ID can retrieve the result without keeping an HTTP connection open.
+
+That distinction matters when reading the overview. The OpenAI SDK handles chat requests. The batch producer uses the AWS SDK, and the worker makes the model call on its behalf.
+
+## Where a prompt can go
+
+I gave the same local model two aliases because they have different failure policies. If Ollama is unavailable, a request to `private` should fail locally. A request to `local-first` may send the prompt to Groq. That decision belongs to the caller, before a provider fails.
+
+| Requested alias | First destination | If that route fails |
 | --- | --- | --- |
-| `private` | Ollama, Llama 3.2 1B, no cloud fallback | Direct and queued requests verified |
-| `local-first` | Ollama with fallback to Groq | Configured, untested |
-| `default` | Groq | Configured, untested |
-| `hard` | Gemini | Configured, untested |
+| `private` | Ollama on EC2 | No external fallback |
+| `local-first` | Ollama on EC2 | May fall back to `default` |
+| `default` | Groq, GPT-OSS 120B | No additional fallback configured |
+| `hard` | Google Gemini | No additional fallback configured |
 
-**The worker uses `private` by default.** The original demo explicitly selected this route. The batch team created by the current script permits only this model. Inference stays on the EC2 node. SQS and S3 still handle batch data in AWS.
+The [LiteLLM configuration](k8s/30-litellm.yaml) defines all four aliases. I tested only `private`. The name `default` identifies the Groq route. The [worker deployment](k8s/50-worker.yaml) explicitly selects `private`, and the [team setup script](scripts/teams.sh) restricts the batch key to that alias.
 
-## Run the offline tests
+Here, **private refers to where inference runs**. A queued prompt still passes through SQS, and the answer persists in S3. That boundary matters when deciding what data to submit.
 
-Use Python 3.12 or later. These tests mock AWS and model calls. The changes described above were tested locally after teardown.
+## What runs on the instance
+
+[OpenTofu](infra/) provisions the network, compute, queues, bucket, IAM roles and shutdown schedule. A single K3s node runs the gateway, model, database, workers and monitoring stack. I chose this layout to exercise Kubernetes scheduling and autoscaling on a small deployment where I could see the trade-offs of sharing one machine.
+
+[![Detailed AWS architecture showing the VPC, K3s namespaces, managed queues and storage, Session Manager access and optional external model routes](docs/architecture-detailed.png)](docs/architecture-detailed.png)
+
+The `m7i-flex.large` has two vCPUs and 8 GiB of memory. Ollama pulls the model onto a local persistent volume. PostgreSQL and the monitoring services also use storage on the node. Restarting a pod can preserve its data. Losing the node and its disk takes those local copies with it.
+
+The [network configuration](infra/vpc.tf) places the node in a public subnet so it can download packages, images and model files. The [security group](infra/security.tf) has no inbound rules by default. I used AWS Systems Manager Session Manager to tunnel to the Kubernetes API, then forwarded individual services to my laptop. The diagram shows LiteLLM's service port, 4000. I used port 4001 on the laptop.
+
+### What actually scales
+
+When the queue is empty, there can be zero worker pods. KEDA checks the queue depth and starts the worker deployment when messages arrive. The [scaling policy](k8s/50-worker.yaml) targets five outstanding messages per worker, caps the deployment at four workers and allows a 60-second cooldown before returning to zero.
+
+The ten-message run produced these replica changes.
+
+| Transition | What happened |
+| --- | --- |
+| 0 → 1 | KEDA activated the deployment when work arrived. |
+| 1 → 2 | The Kubernetes autoscaler increased the replica count against the queue target. |
+| 2 → 0 | The queue drained and the workers shut down after the cooldown. |
+
+**Two workers still shared one model server.** More workers can fetch more jobs concurrently, but they also compete with interactive requests for the same CPU. The next capacity test I would run is to hold the chat request rate constant, increase batch concurrency and measure both chat latency and the age of the oldest queued job.
+
+## Why the worker writes to S3 first
+
+If the worker deleted a message before saving its answer, a crash between those operations would lose the job. Writing to S3 first leaves a recoverable failure. If the upload succeeds and the worker dies before deleting the message, SQS can deliver it again.
+
+I tightened that recovery path after the AWS run. The current producer generates a unique prefix for each batch. On redelivery, the worker checks for the result before calling the model. If two workers race, a conditional S3 write lets the first saved answer stand. Both workers could still spend time generating an answer. Reusing a job ID for a different prompt would also return the earlier result, so each ID must identify one immutable request.
+
+SQS hides a received message from other consumers for five minutes. The current worker renews that window every 90 seconds during processing. If processing fails, it requests a shorter 30-second wait before retrying. The [queue policy](infra/sqs.tf) moves the message to the dead-letter queue after three unsuccessful receives.
+
+The malformed test message failed during JSON parsing. It never reached the model. That gave me a useful check on the monitoring setup.
+
+## Reading the dashboard alongside the queue
+
+![Grafana during the test showing a burst of model attempts, increased P95 latency, input and output token rates and estimated spend](docs/screenshots/grafana.png)
+
+During the burst, the one-minute request rate peaked around 22 model attempts per minute and P95 latency reached roughly nine seconds. The graph includes interactive requests as well as worker traffic. Those values describe a short run on one shared machine. They establish neither sustained throughput nor a latency guarantee.
+
+When investigating a missing answer, I start with the job ID. The worker logs show whether it reached inference. An S3 object shows that the answer was saved. A message in the dead-letter queue shows that processing exhausted its receive attempts. A healthy model dashboard alone would have missed the malformed job entirely.
+
+[VictoriaMetrics](k8s/40-victoriametrics.yaml) scraped LiteLLM and itself every 15 seconds. The [captured targets page](docs/screenshots/targets.png) shows both endpoints up at capture time and four earlier scrape errors for LiteLLM. The [Grafana dashboard](k8s/41-grafana.yaml) uses internal token prices for Ollama so local requests count toward team budgets. AWS bills for the underlying resources separately.
+
+## Running it yourself
+
+The original AWS environment has been torn down. The diagrams and screenshots above are stored in this repository. The [deployment guide](docs/deployment.md) walks through provisioning a fresh environment, checking one chat request, submitting the ten-message batch, inspecting the queues and removing the resources.
+
+To exercise the worker without AWS credentials or a running model, use Python 3.12 or later from the repository root.
 
 ```bash
 python3 -m venv .venv
@@ -38,121 +98,12 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-## Reproduce the demo
+The [seven tests](tests/test_batch.py) mock AWS and LiteLLM. They cover the private route, write ordering, duplicate delivery, failed uploads, malformed input, visibility renewal and unique job IDs. I verified the post-demo changes locally. The [architecture review](docs/architecture-review.md) records what still needs a live test.
 
-Use a disposable AWS environment in `us-east-1`. The manifests assume this region. You need OpenTofu 1.10+, AWS CLI with Session Manager, kubectl, Helm, Docker, Python 3.12+, Bash, jq, curl and envsubst. AWS resources incur charges.
+## Operating limits
 
-### Provision the node
+This is a single-node lab. The node is a shared failure point, and workloads with access to instance credentials can share the [node role's permissions](infra/iam.tf). Before hosting unrelated teams, I would separate workload identities, test database restoration and measure how interactive requests behave under sustained batch load.
 
-From the repository root, review [the defaults](infra/terraform.tfvars.example) and run
+Scaling to zero releases worker resources. The EC2 instance keeps running so it can serve chat requests. An [EventBridge schedule](infra/scheduler.tf) stops the instance at 22:00 UTC by default, interrupting any work still in progress. Storage can continue to incur charges while the instance is stopped.
 
-```bash
-tofu -chdir=infra init
-tofu -chdir=infra plan
-tofu -chdir=infra apply
-tofu -chdir=infra output -raw ssm_k8s_tunnel_command
-```
-
-Run the printed tunnel command in a separate terminal. Use the `ssm_shell_command` output to open a node shell and use sudo to securely copy the contents of `/etc/rancher/k3s/k3s.yaml` into a dedicated local kubeconfig. Restrict it to your user, set `KUBECONFIG` to that file and verify the server points to `https://127.0.0.1:6443`. Keep cluster credentials and state files out of Git.
-
-### Configure the cluster
-
-```bash
-kubectl get nodes
-kubectl apply -f k8s/00-namespaces.yaml
-helm repo add kedacore https://kedacore.github.io/charts
-helm repo update
-helm upgrade --install keda kedacore/keda -n keda --create-namespace --wait
-```
-
-Create these Kubernetes Secrets using your preferred secret manager. Generate unique passwords and a LiteLLM master key starting with `sk-`.
-
-| Namespace | Secret | Required keys |
-| --- | --- | --- |
-| gateway | postgres | `POSTGRES_PASSWORD` |
-| gateway | litellm | `LITELLM_MASTER_KEY`, `DATABASE_URL` |
-| monitoring | grafana | `GF_SECURITY_ADMIN_PASSWORD` |
-| batch | worker | `OPENAI_API_KEY` from the batch team, created below |
-
-Use `postgresql://litellm:<URL-encoded-password>@postgres:5432/litellm` for the database URL. Add `GROQ_API_KEY` and `GEMINI_API_KEY` to the LiteLLM Secret only if using those providers.
-
-```bash
-kubectl apply -f k8s/10-ollama.yaml -f k8s/20-postgres.yaml
-kubectl -n models rollout status deployment/ollama
-kubectl -n models exec deploy/ollama -- ollama pull llama3.2:1b
-kubectl -n gateway rollout status statefulset/postgres
-kubectl apply -f k8s/30-litellm.yaml -f k8s/40-victoriametrics.yaml -f k8s/41-grafana.yaml
-kubectl -n gateway rollout status deployment/litellm
-kubectl -n gateway port-forward svc/litellm 4001:4000
-```
-
-Keep the forward open. In another terminal, create a batch team and virtual key through the [LiteLLM UI](http://127.0.0.1:4001/ui/). Allow only the private model. Store the virtual key in the worker Secret. Alternatively, [teams.sh](scripts/teams.sh) creates both demo teams using the exported master key `MK`. It prints credentials, so keep its output private.
-
-### Start the batch pipeline
-
-Set `GITHUB_USER` to your lowercase registry owner. Build the image and make it available to K3s. The demo imported the image directly on the node. Alternatively, push it to GHCR and configure pull credentials for a private package.
-
-```bash
-export GITHUB_USER="your-lowercase-ghcr-owner"
-bash scripts/build-worker.sh
-# If using GHCR, authenticate first and ensure K3s has pull access.
-docker push "ghcr.io/$GITHUB_USER/ai-gateway-worker:v1"
-
-export QUEUE_URL="$(tofu -chdir=infra output -raw jobs_queue_url)"
-export BUCKET="$(tofu -chdir=infra output -raw bucket_name)"
-envsubst < k8s/50-worker.yaml | kubectl apply -f -
-kubectl -n batch get scaledobject
-kubectl -n batch get deployment worker -o json | jq '.spec.template.spec.containers[0].env[] | select(.name=="MODEL")'
-```
-
-Confirm the scaler is ready and the model is `private`. Watch scaling in another terminal with `kubectl -n batch get pods -w`. Use AWS credentials with SQS send permissions for the producer.
-
-```bash
-python3.12 -m venv /tmp/ai-gateway-venv
-/tmp/ai-gateway-venv/bin/pip install -r apps/producer/requirements.txt
-/tmp/ai-gateway-venv/bin/python apps/producer/producer.py --count 9 --poison 1
-```
-
-### Check the outcome
-
-```bash
-kubectl -n batch get events --sort-by=.lastTimestamp | grep ScalingReplicaSet
-aws s3 ls "s3://$BUCKET/results/"
-aws sqs get-queue-attributes --queue-url "$(tofu -chdir=infra output -raw jobs_dlq_url)" \
-  --attribute-names ApproximateNumberOfMessages
-```
-
-Allow time for retries and the 60-second scaling cooldown. The original test used unique article job IDs. With the sample producer, look for `job-<run-id>-0001.json` through `job-<run-id>-0009.json`.
-
-## Observe the gateway
-
-![Grafana showing request attempts, P95 latency, token rates and estimated spending during the private demo](docs/screenshots/grafana.png)
-
-[VictoriaMetrics scrape targets during the demo](docs/screenshots/targets.png)
-
-VictoriaMetrics scrapes LiteLLM every 15 seconds. Run each forward in its own terminal.
-
-```bash
-kubectl -n monitoring port-forward svc/victoriametrics 8428:8428
-kubectl -n monitoring port-forward svc/grafana 3000:3000
-```
-
-Check [scrape health](http://127.0.0.1:8428/targets), then open the [AI Gateway dashboard](http://127.0.0.1:3000/d/ai-gateway/ai-gateway). In [VMUI](http://127.0.0.1:8428/vmui/), graph deployment attempts per minute during the run.
-
-```promql
-sum(rate(litellm_deployment_total_requests_total{job="litellm"}[1m])) * 60
-```
-
-The graph includes interactive traffic and retries. Use S3 results to count completed jobs. Dashboard spend includes internal prices assigned to Ollama for budget testing and does not measure the AWS bill.
-
-## Operating limits and cleanup
-
-The cluster uses one node, local persistent volumes and a shared instance role. Keep it isolated from untrusted workloads. Scaling workers to zero leaves the EC2 node running. The default nightly schedule stops it at 22:00 UTC. Storage charges can continue while stopped.
-
-**Export results before teardown.** The bucket permits forced deletion. Destroying this stack also removes queues and the node disk containing PostgreSQL, model files and monitoring history.
-
-```bash
-tofu -chdir=infra plan -destroy
-tofu -chdir=infra destroy
-tofu -chdir=infra state list
-```
+**Save any results you need before destroying the stack.** The [bucket configuration](infra/s3.tf) allows OpenTofu to empty the bucket during teardown, and terminating the node deletes its root volume.
