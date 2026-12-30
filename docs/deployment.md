@@ -2,7 +2,21 @@
 
 [Project overview](../README.md) · [Infrastructure diagram](architecture-detailed.png)
 
-Run the commands from the repository root. Use the same AWS account, region and kubeconfig in every terminal. Set `AWS_DEFAULT_REGION=us-east-1` in your shell environment.
+## Test the worker locally
+
+Run these commands from the repository root with Python 3.12 or later. The [batch tests](../tests/test_batch.py) use mocks for AWS and LiteLLM, so you can run them without credentials or a model.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r apps/worker/requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+The tests simulate failed uploads, duplicate deliveries and visibility renewal. These recovery changes were tested locally after the AWS run. See the [architecture review](architecture-review.md) for the remaining live checks.
+
+## AWS environment
+
+Run the deployment commands from the repository root. Use the same AWS account, region and kubeconfig in every terminal. Set `AWS_DEFAULT_REGION=us-east-1` in your shell environment.
 
 ## Before you provision resources
 

@@ -74,7 +74,7 @@ I tightened that recovery path after the AWS run. The current producer generates
 
 SQS hides a received message from other consumers for five minutes. The current worker renews that window every 90 seconds during processing. If processing fails, it requests a shorter 30-second wait before retrying. The [queue policy](infra/sqs.tf) moves the message to the dead-letter queue after three unsuccessful receives.
 
-The malformed test message failed during JSON parsing. It never reached the model. That gave me a useful check on the monitoring setup.
+The malformed test message failed during JSON parsing. It never reached the model. If I had counted failures in LiteLLM alone, I would have reported zero for that job.
 
 ## Reading the dashboard alongside the queue
 
@@ -82,28 +82,18 @@ The malformed test message failed during JSON parsing. It never reached the mode
 
 During the burst, the one-minute request rate peaked around 22 model attempts per minute and P95 latency reached roughly nine seconds. The graph includes interactive requests as well as worker traffic. Those values describe a short run on one shared machine. They establish neither sustained throughput nor a latency guarantee.
 
-When investigating a missing answer, I start with the job ID. The worker logs show whether it reached inference. An S3 object shows that the answer was saved. A message in the dead-letter queue shows that processing exhausted its receive attempts. A healthy model dashboard alone would have missed the malformed job entirely.
+The most useful identifier for the failed message turned out to be the SQS message ID. The worker couldn’t parse the body to extract a job ID, but SQS supplied its own ID with every delivery. I could follow that same ID through three log entries, about 30 seconds apart, and check the dead-letter queue for the final outcome.
 
 [VictoriaMetrics](k8s/40-victoriametrics.yaml) scraped LiteLLM and itself every 15 seconds. The [captured targets page](docs/screenshots/targets.png) shows both endpoints up at capture time and four earlier scrape errors for LiteLLM. The [Grafana dashboard](k8s/41-grafana.yaml) uses internal token prices for Ollama so local requests count toward team budgets. AWS bills for the underlying resources separately.
 
-## Running it yourself
+## What I’d change before sharing the cluster
 
-The original AWS environment has been torn down. The diagrams and screenshots above are stored in this repository. The [deployment guide](docs/deployment.md) walks through provisioning a fresh environment, checking one chat request, submitting the ten-message batch, inspecting the queues and removing the resources.
+One incident exposed a weakness in how I accessed the dashboards. After I signed in to Grafana, the browser started returning `ERR_CONNECTION_REFUSED`. Kubernetes showed a healthy pod by the time I checked. The clue was in the previous container state, which read `OOMKilled`. Grafana had exceeded its 256 MiB memory limit, and the restart had broken my port-forward. I raised the [limit to 512 MiB](k8s/41-grafana.yaml), reconnected and verified that the dashboard loaded.
 
-To exercise the worker without AWS credentials or a running model, use Python 3.12 or later from the repository root.
+For a lab, I could recover by opening a terminal. For a shared service, I’d want an alert on container restarts that still reaches me when Grafana itself is down. I’d also move the database backups off the node and test restoring the team keys and budgets on a replacement machine.
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r apps/worker/requirements.txt
-.venv/bin/python -m unittest discover -s tests -v
-```
+There’s a separate question of who can access the data. LiteLLM can restrict a team to one model, but that key has no say over who can read an S3 object. Today, pods that can reach instance credentials share the [EC2 role](infra/iam.tf). I’d give KEDA permission to read queue depth and reserve access to prompts and results for the workers.
 
-The [seven tests](tests/test_batch.py) mock AWS and LiteLLM. They cover the private route, write ordering, duplicate delivery, failed uploads, malformed input, visibility renewal and unique job IDs. I verified the post-demo changes locally. The [architecture review](docs/architecture-review.md) records what still needs a live test.
+## What scaling to zero saved
 
-## Operating limits
-
-This is a single-node lab. The node is a shared failure point, and workloads with access to instance credentials can share the [node role's permissions](infra/iam.tf). Before hosting unrelated teams, I would separate workload identities, test database restoration and measure how interactive requests behave under sustained batch load.
-
-Scaling to zero releases worker resources. The EC2 instance keeps running so it can serve chat requests. An [EventBridge schedule](infra/scheduler.tf) stops the instance at 22:00 UTC by default, interrupting any work still in progress. Storage can continue to incur charges while the instance is stopped.
-
-**Save any results you need before destroying the stack.** The [bucket configuration](infra/s3.tf) allows OpenTofu to empty the bucket during teardown, and terminating the node deletes its root volume.
+When the queue drained, the workers released CPU and memory for chat requests. The EC2 instance was still running and billing continued. For this lab I used [EventBridge Scheduler](infra/scheduler.tf) to stop the instance at 22:00 UTC. That saved compute hours at the cost of taking the chat endpoint offline and potentially interrupting a batch. For an always-on gateway, I’d keep that shutdown policy off the serving node.
