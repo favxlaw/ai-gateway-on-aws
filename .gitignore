@@ -2,3 +2,16 @@
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfvars.json
+*.tfplan
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.kubeconfig
+.venv/
+__pycache__/
+*.py[cod]
+/ai-gateway-on-aws/
+/litellm-test/

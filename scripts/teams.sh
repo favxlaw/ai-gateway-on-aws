@@ -33,6 +33,6 @@ create_team '{
 
 create_team '{
   "team_alias": "batch",
-  "models": ["private", "default"],
+  "models": ["private"],
   "max_budget": 2.00
 }'

@@ -2,10 +2,11 @@ import argparse
 import json
 import os
 from itertools import batched
+from uuid import uuid4
 
 import boto3
 
-# Batch jobs go to a cloud model. Send sensitive data through the private route instead.
+# Batch prompts pass through SQS even when inference stays on the node.
 PROMPTS = (
     "Summarise what a load balancer does in two sentences.",
     "Why does DNS cache records?",
@@ -21,8 +22,9 @@ PROMPTS = (
 
 
 def messages(count, poison):
+    run_id = uuid4().hex
     for i in range(count):
-        job_id = f"job-{i + 1:04d}"
+        job_id = f"job-{run_id}-{i + 1:04d}"
         job = {"job_id": job_id, "prompt": PROMPTS[i % len(PROMPTS)]}
         yield {"Id": job_id, "MessageBody": json.dumps(job)}
 

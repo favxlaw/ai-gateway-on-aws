@@ -14,6 +14,7 @@ spec:
       labels:
         app: worker
     spec:
+      terminationGracePeriodSeconds: 180
       containers:
         - name: worker
           image: ghcr.io/${GITHUB_USER}/ai-gateway-worker:v1
@@ -32,7 +33,7 @@ spec:
                   name: worker # Use the batch team's key for budget enforcement.
                   key: OPENAI_API_KEY
             - name: MODEL
-              value: default # Send batch jobs through the Groq route.
+              value: private # Keep batch inference on Ollama.
           resources:
             requests:
               cpu: 25m # Workers spend most of their time waiting on network I/O.

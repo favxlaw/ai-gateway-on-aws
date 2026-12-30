@@ -1,11 +1,15 @@
 import json
 import logging
 import os
+import re
 import signal
+from contextlib import contextmanager
+from threading import Event, Thread
 from datetime import UTC, datetime
 from time import monotonic
 
 import boto3
+from botocore.exceptions import ClientError
 from openai import OpenAI
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -17,14 +21,12 @@ if missing:
 
 QUEUE_URL = os.environ["QUEUE_URL"]
 BUCKET = os.environ["BUCKET"]
-MODEL = os.getenv("MODEL", "default")
+MODEL = os.getenv("MODEL", "private")
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "200"))
 region = os.getenv("AWS_REGION", "us-east-1")
 sqs = boto3.client("sqs", region_name=region)
 s3 = boto3.client("s3", region_name=region)
-# Groq's free tier can return 429 above ~30 requests/min. Let the SDK
-# retry with backoff before counting throttling as a failed attempt.
-client = OpenAI(max_retries=5, timeout=60.0)
+client = OpenAI(max_retries=1, timeout=60.0)
 stopping = False
 
 
@@ -34,37 +36,86 @@ def stop(signum, frame):
     stopping = True
 
 
+@contextmanager
+def visibility_lease(receipt):
+    # Renew well before the queue's five-minute visibility window closes.
+    done = Event()
+
+    def renew():
+        while not done.wait(90):
+            try:
+                sqs.change_message_visibility(
+                    QueueUrl=QUEUE_URL, ReceiptHandle=receipt, VisibilityTimeout=300,
+                )
+            except Exception as error:
+                logging.warning("Visibility renewal failed: %s", type(error).__name__)
+
+    thread = Thread(target=renew, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join()
+
+
+def save_result(job, job_id, message_id):
+    # Redelivery can follow a successful upload if SQS deletion failed.
+    key = f"results/{job_id}.json"
+    try:
+        s3.head_object(Bucket=BUCKET, Key=key)
+        return None
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "404":
+            raise
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": job["prompt"]}],
+        max_tokens=MAX_TOKENS,
+    )
+    result = {
+        "job_id": job_id,
+        "message_id": message_id,
+        "model": response.model,
+        "answer": response.choices[0].message.content,
+        "usage": response.usage.model_dump() if response.usage else None,
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
+    try:
+        s3.put_object(
+            Bucket=BUCKET, Key=key, IfNoneMatch="*",
+            Body=json.dumps(result).encode(), ContentType="application/json",
+        )
+    except ClientError as error:
+        # A concurrent delivery already wrote the same job.
+        if error.response["Error"]["Code"] == "PreconditionFailed":
+            return None
+        raise
+    return response
+
+
 def process(message):
     start = monotonic()
     receipt = message["ReceiptHandle"]
     job_id = message["MessageId"]
     try:
         job = json.loads(message["Body"])
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", job["job_id"]):
+            raise ValueError("Invalid job ID")
         job_id = job["job_id"]
-        response = client.chat.completions.create(
-            model=MODEL,
-            messages=[{"role": "user", "content": job["prompt"]}],
-            max_tokens=MAX_TOKENS,
-        )
-        result = {
-            "job_id": job_id,
-            "message_id": message["MessageId"],
-            "model": response.model,
-            "answer": response.choices[0].message.content,
-            "usage": response.usage.model_dump() if response.usage else None,
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-        s3.put_object(
-            Bucket=BUCKET, Key=f"results/{job_id}.json",
-            Body=json.dumps(result).encode(), ContentType="application/json",
-        )
+        with visibility_lease(receipt):
+            response = save_result(job, job_id, message["MessageId"])
         sqs.delete_message(QueueUrl=QUEUE_URL, ReceiptHandle=receipt)
+        if response is None:
+            logging.info("job=%s result already stored", job_id)
+            return
         logging.info("job=%s model=%s tokens=%s duration=%.2fs", job_id, response.model,
                      response.usage.total_tokens if response.usage else "unknown",
                      monotonic() - start)
     except Exception as error:
         logging.error("job=%s model=%s duration=%.2fs error=%s", job_id, MODEL,
-                      monotonic() - start, error)
+                      monotonic() - start, type(error).__name__)
         # Leave the message on SQS and retry in 30 seconds instead of five minutes.
         # After three unsuccessful receives, SQS moves it to the dead-letter queue.
         try:
@@ -72,7 +123,7 @@ def process(message):
                 QueueUrl=QUEUE_URL, ReceiptHandle=receipt, VisibilityTimeout=30,
             )
         except Exception as error:
-            logging.error("job=%s could not shorten visibility timeout: %s", job_id, error)
+            logging.error("job=%s could not shorten visibility timeout: %s", job_id, type(error).__name__)
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ resource "aws_instance" "node" {
   user_data = <<-EOF
     #!/bin/bash
     set -euo pipefail
-    curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=${var.k3s_channel} sh -s - --write-kubeconfig-mode 644
+    curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=${var.k3s_channel} sh -s - --write-kubeconfig-mode 600
   EOF
 
   user_data_replace_on_change = true
