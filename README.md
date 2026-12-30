@@ -86,14 +86,4 @@ The most useful identifier for the failed message turned out to be the SQS messa
 
 [VictoriaMetrics](k8s/40-victoriametrics.yaml) scraped LiteLLM and itself every 15 seconds. The [captured targets page](docs/screenshots/targets.png) shows both endpoints up at capture time and four earlier scrape errors for LiteLLM. The [Grafana dashboard](k8s/41-grafana.yaml) uses internal token prices for Ollama so local requests count toward team budgets. AWS bills for the underlying resources separately.
 
-## What I’d change before sharing the cluster
 
-One incident exposed a weakness in how I accessed the dashboards. After I signed in to Grafana, the browser started returning `ERR_CONNECTION_REFUSED`. Kubernetes showed a healthy pod by the time I checked. The clue was in the previous container state, which read `OOMKilled`. Grafana had exceeded its 256 MiB memory limit, and the restart had broken my port-forward. I raised the [limit to 512 MiB](k8s/41-grafana.yaml), reconnected and verified that the dashboard loaded.
-
-For a lab, I could recover by opening a terminal. For a shared service, I’d want an alert on container restarts that still reaches me when Grafana itself is down. I’d also move the database backups off the node and test restoring the team keys and budgets on a replacement machine.
-
-There’s a separate question of who can access the data. LiteLLM can restrict a team to one model, but that key has no say over who can read an S3 object. Today, pods that can reach instance credentials share the [EC2 role](infra/iam.tf). I’d give KEDA permission to read queue depth and reserve access to prompts and results for the workers.
-
-## What scaling to zero saved
-
-When the queue drained, the workers released CPU and memory for chat requests. The EC2 instance was still running and billing continued. For this lab I used [EventBridge Scheduler](infra/scheduler.tf) to stop the instance at 22:00 UTC. That saved compute hours at the cost of taking the chat endpoint offline and potentially interrupting a batch. For an always-on gateway, I’d keep that shutdown policy off the serving node.
