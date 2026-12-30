@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1010" viewBox="0 0 1440 1010"><title>AI gateway on AWS</title><desc>API clients and SQS workers share a LiteLLM gateway running on a single EC2 node. KEDA scales workers, which save results to S3.</desc>
 <rect x="0" y="0" width="1440" height="1010" rx="0" fill="#fbfcfe" stroke="none" stroke-width="2"/>
 <text x="50" y="62" font-family="Liberation Sans, Arial, sans-serif" font-size="45" font-weight="700" fill="#102942" text-anchor="start">A self-hosted AI gateway on AWS</text>
-<text x="52" y="103" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="400" fill="#496177" text-anchor="start">Direct requests and background jobs share one private model endpoint.</text>
+<text x="52" y="103" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="400" fill="#496177" text-anchor="start">Tested deployment  ·  Direct and queued requests use the private Ollama route.</text>
 <rect x="1120" y="39" width="270" height="50" rx="25" fill="#102942" stroke="none" stroke-width="2"/>
 <text x="1255" y="71" font-family="Liberation Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="white" text-anchor="middle">AWS   /   us-east-1</text>
 <rect x="390" y="145" width="675" height="795" rx="24" fill="#ecf3fa" stroke="#bcd0e4" stroke-width="2"/>
@@ -14,7 +14,7 @@
 <path d="M-6 -8L-14 0L-6 8M6 -8L14 0L6 8M3 -12L-3 12" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 </g>
 <text x="124" y="262" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">API client</text>
-<text x="124" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Direct request</text>
+<text x="124" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">SSM + port-forward</text>
 </g>
 <g>
 <rect x="50" y="398" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
@@ -32,7 +32,7 @@
 <path d="M-11 -9H11M-11 0H11M-11 9H11" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 </g>
 <text x="124" y="588" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Amazon SQS</text>
-<text x="124" y="616" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Job queue</text>
+<text x="124" y="616" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Workers poll SQS</text>
 </g>
 <g>
 <rect x="50" y="810" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
@@ -86,7 +86,7 @@
 <path d="M-12 10V4M-4 10V-2M4 10V-7M12 10V-12" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 </g>
 <text x="494" y="750" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">KEDA</text>
-<text x="494" y="778" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Queue-based scaling</text>
+<text x="494" y="778" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">5 jobs per worker</text>
 </g>
 <g>
 <rect x="765" y="595" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
@@ -113,7 +113,7 @@
 <path d="M-12 0H0L10 -10M0 0L10 10M4 -10H10V-4M4 10H10V4" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 </g>
 <text x="1194" y="262" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Groq + Gemini</text>
-<text x="1194" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Cloud providers</text>
+<text x="1194" y="290" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Optional routes</text>
 </g>
 <g>
 <rect x="1120" y="710" width="270" height="94" rx="15" fill="white" stroke="#cbd9e2" stroke-width="2"/>
@@ -122,7 +122,7 @@
 <path d="M-12 -10H12L8 12H-8ZM-10 -3H10" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 </g>
 <text x="1194" y="750" font-family="Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#102942" text-anchor="start">Amazon S3</text>
-<text x="1194" y="778" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">JSON results</text>
+<text x="1194" y="778" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#496177" text-anchor="start">Stores JSON results</text>
 </g>
 <path d="M320 269 L419 269" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <path transform="translate(419 269) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
@@ -134,11 +134,12 @@
 <path transform="translate(419 595) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
 <path d="M185 642 L185 809" stroke="#ab3a44" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <path transform="translate(185 809) rotate(90.0)" d="M0 0L-13 -7V7Z" fill="#ab3a44"/>
-<text x="201" y="735" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#ab3a44" text-anchor="start">3 failed</text>
-<text x="201" y="758" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#ab3a44" text-anchor="start">attempts</text>
+<text x="201" y="735" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#ab3a44" text-anchor="start">After 3</text>
+<text x="201" y="758" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#ab3a44" text-anchor="start">receives</text>
 <path d="M555 548 L555 317" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <path transform="translate(555 317) rotate(-90.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
-<text x="570" y="457" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#00796e" text-anchor="start">Inference</text>
+<text x="570" y="407" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#00796e" text-anchor="start">Private</text>
+<text x="570" y="430" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#00796e" text-anchor="start">inference</text>
 <path d="M690 295 L724 295 L724 427 L764 427" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <path transform="translate(764 427) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
 <path d="M675 316 L675 500 L900 500 L900 594" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
@@ -159,15 +160,19 @@
 <text x="928" y="552" font-family="Liberation Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#00796e" text-anchor="start">Save result</text>
 <path d="M630 222 L630 208 L1090 208 L1090 269 L1119 269" stroke="#496177" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 7"/>
 <path transform="translate(1119 269) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#496177"/>
-<text x="1120" y="351" font-family="Liberation Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#496177" text-anchor="start">Configured only</text>
-<text x="1120" y="380" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#496177" text-anchor="start">Cloud routes untested</text>
+<text x="1120" y="351" font-family="Liberation Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#496177" text-anchor="start">External providers</text>
+<text x="1120" y="380" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#496177" text-anchor="start">Configured, untested</text>
+<text x="1120" y="835" font-family="Liberation Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#102942" text-anchor="start">Demo results</text>
+<text x="1120" y="865" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#496177" text-anchor="start">9 JSON files saved</text>
+<text x="1120" y="892" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#496177" text-anchor="start">1 message in the DLQ</text>
+<text x="1120" y="919" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#496177" text-anchor="start">Workers   0 → 1 → 2 → 0</text>
 <text x="52" y="185" font-family="Liberation Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#496177" text-anchor="start">CLIENTS AND QUEUES</text>
 <path d="M50 974 L100 974" stroke="#00796e" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <path transform="translate(100 974) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#00796e"/>
 <text x="114" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">Request and result flow</text>
 <path d="M410 974 L460 974" stroke="#2459b6" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <path transform="translate(460 974) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#2459b6"/>
-<text x="474" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">Control and telemetry</text>
+<text x="474" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">State, scaling, metrics</text>
 <path d="M780 974 L830 974" stroke="#ab3a44" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <path transform="translate(830 974) rotate(0.0)" d="M0 0L-13 -7V7Z" fill="#ab3a44"/>
 <text x="844" y="981" font-family="Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#102942" text-anchor="start">Failed jobs</text>
