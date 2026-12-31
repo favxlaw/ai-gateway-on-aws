@@ -2,13 +2,13 @@
 
 [Project overview](../README.md) · [Infrastructure diagram](architecture-detailed.png)
 
-## Test the worker locally
+## Run local tests
 
-Run these commands from the repository root with Python 3.12 or later. The [batch tests](../tests/test_batch.py) use mocks for AWS and LiteLLM, so you can run them without credentials or a model.
+Run these commands from the repository root with Python 3.12 or later. The [batch tests](../tests/test_batch.py) and [chat tests](../tests/test_chat.py) use mocks for AWS, LiteLLM and memory storage, so you can run them without credentials, a model or a live database.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r apps/worker/requirements.txt
+.venv/bin/python -m pip install -r apps/worker/requirements.txt -r apps/chat/test-requirements.txt
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
@@ -81,6 +81,44 @@ printf 'Authorization: Bearer %s\n' "$BATCH_KEY" |
     -d '{"model":"private","messages":[{"role":"user","content":"Explain a queue in one sentence."}]}' |
   jq -er '.choices[0].message.content'
 unset BATCH_KEY
+```
+
+## Streamed chat and conversation memory
+
+The chat API is optional and stays internal to the cluster. It validates a LiteLLM team key before accessing conversation data, uses that same key for inference, streams OpenAI-compatible SSE events, and stores conversation messages in the existing PostgreSQL database. Conversation ownership is scoped to the API key digest and UUID. The API key is not written to PostgreSQL. By default, only the most recent 20 messages are sent as context and each message expires after 30 days. Use the same API key for follow-ups; a rotated key has a separate history. `GET` reads the caller’s latest messages and `DELETE` removes that caller’s conversation.
+
+Build the image and make it available to K3s, either by pushing it to GHCR or importing it on the node as described for the worker. Then deploy the service and open a local port-forward:
+
+```bash
+export GITHUB_USER="your-lowercase-ghcr-owner"
+bash scripts/build-chat.sh
+docker push "ghcr.io/$GITHUB_USER/ai-gateway-chat:v1"
+envsubst < k8s/60-chat.yaml | kubectl apply -f -
+kubectl -n gateway rollout status deployment/chat
+kubectl -n gateway port-forward svc/chat 4002:4002
+```
+
+In a second terminal, enter a LiteLLM team key allowed to use `private`. Start a conversation and keep the generated UUID for follow-up requests:
+
+```bash
+read -rs -p 'LiteLLM team key: ' CHAT_KEY
+echo
+CONVERSATION_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+printf 'Authorization: Bearer %s' "$CHAT_KEY" |
+  curl -NfsS -H @- -H 'Content-Type: application/json' \
+    "http://127.0.0.1:4002/v1/conversations/$CONVERSATION_ID/messages" \
+    -d '{"content":"Explain a queue in one sentence."}'
+printf '\nConversation: %s\n' "$CONVERSATION_ID"
+```
+
+`curl -N` disables client-side buffering so events appear as the model streams. Send another `POST` to the same URL with a follow-up prompt to include stored context. Check or clear the conversation with:
+
+```bash
+printf 'Authorization: Bearer %s' "$CHAT_KEY" |
+  curl -fsS -H @- "http://127.0.0.1:4002/v1/conversations/$CONVERSATION_ID"
+printf 'Authorization: Bearer %s' "$CHAT_KEY" |
+  curl -fsS -X DELETE -H @- "http://127.0.0.1:4002/v1/conversations/$CONVERSATION_ID"
+unset CHAT_KEY CONVERSATION_ID
 ```
 
 ### Start the batch pipeline

@@ -8,6 +8,7 @@ The diagram follows the lab in us-east-1. Solid arrows show application data or 
 flowchart TB
     admin[Operator]
     client[OpenAI-compatible client]
+    chatclient[Streaming chat client]
     producer[Python producer]
     tofu[OpenTofu]
     subgraph aws["AWS · us-east-1"]
@@ -17,10 +18,13 @@ flowchart TB
                 api[Kubernetes API]
                 subgraph gateway
                     lite[LiteLLM]
+                    chat[Chat API · SSE and memory]
                     pg[(PostgreSQL)]
                     keys[Gateway Secrets]
                     keys -.-> lite
                     lite <--> pg
+                    chat -->|Conversation memory| pg
+                    chat -->|Streaming inference| lite
                 end
                 subgraph models
                     ollama[Ollama · Llama 3.2 1B]
@@ -49,6 +53,7 @@ flowchart TB
                 scale -.-> operator
                 operator -.->|Scale via HPA| workers
                 api -.->|Port forward| lite
+                api -.->|Port forward| chat
                 api -.->|Port forward| grafana
             end
         end
@@ -75,6 +80,7 @@ flowchart TB
     igw -.->|hard| gemini
     admin -.-> ssm
     client -->|Local port 4001 via tunnel| api
+    chatclient -->|Local port 4002 via tunnel| api
     producer -->|SendMessageBatch| queue
     tofu -.->|Provision| aws
 ```
