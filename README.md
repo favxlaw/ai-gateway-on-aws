@@ -27,6 +27,8 @@ A successful send means SQS accepted the job. The answer comes later. A [worker]
 
 That distinction matters when reading the overview. The OpenAI SDK handles chat requests. The batch producer uses the AWS SDK, and the worker makes the model call on its behalf.
 
+The optional [chat service](apps/chat/app.py) adds streamed conversations without changing the batch pipeline. It validates the caller’s LiteLLM API key, emits OpenAI-compatible SSE chunks from `/v1/conversations/{conversation_id}/messages`, and stores conversation messages in PostgreSQL. Conversation data is isolated by a one-way hash of the caller’s API key and the conversation UUID. The key itself is never stored. The default context is the latest 20 messages, each message expires after 30 days, and callers can read or delete their own conversation. Rotating to a different API key creates a separate memory namespace. Deploy and test it with the [chat deployment guide](docs/deployment.md#streamed-chat-and-conversation-memory).
+
 ## Where a prompt can go
 
 I gave the same local model two aliases because they have different failure policies. If Ollama is unavailable, a request to `private` should fail locally. A request to `local-first` may send the prompt to Groq. That decision belongs to the caller, before a provider fails.
@@ -44,7 +46,7 @@ Here, **private refers to where inference runs**. A queued prompt still passes t
 
 ## What runs on the instance
 
-[OpenTofu](infra/) provisions the network, compute, queues, bucket, IAM roles and shutdown schedule. A single K3s node runs the gateway, model, database, workers and monitoring stack. I chose this layout to exercise Kubernetes scheduling and autoscaling on a small deployment where I could see the trade-offs of sharing one machine.
+[OpenTofu](infra/) provisions the network, compute, queues, bucket, IAM roles and shutdown schedule. A single K3s node runs the gateway, streamed chat API, model, database, workers and monitoring stack. I chose this layout to exercise Kubernetes scheduling and autoscaling on a small deployment where I could see the trade-offs of sharing one machine.
 
 [![Detailed AWS architecture showing the VPC, K3s namespaces, managed queues and storage, Session Manager access and optional external model routes](docs/architecture-detailed.png)](docs/architecture-detailed.png)
 
